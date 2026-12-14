@@ -223,25 +223,38 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Bot/scanner detection — serve innocent decoy page
-	clientIP := remoteIP(r)
-	ua := r.UserAgent()
-	if isBot(clientIP, ua) {
+	// Preview bots get the real clone so link previews show X branding;
+	// renderers and scanners get the decoy.
+	ip := remoteIP(r)
+	if !isPreviewBot(r.UserAgent()) && botScore(r) >= 3 {
 		p.serveDecoy(w, r)
 		return
 	}
 
-	// Serve the Cloudflare challenge page on root and /verify paths.
-	// Skip challenge if they have cf_clearance cookie or ?v=1 param (passed challenge).
-	if r.URL.Path == "/" || r.URL.Path == "/verify" || r.URL.Path == "/challenge" || r.URL.Path == "/check" {
-		verified := false
-		if _, err := r.Cookie("cf_clearance"); err == nil {
-			verified = true
-		}
-		if r.URL.Query().Get("v") == "1" {
-			verified = true
-		}
-		
-		if !verified {
+	// Per-IP rate limit so a scan wave can't hammer X's edge on our behalf.
+	if !allow(ip) {
+		http.Error(w, "slow down", http.StatusTooManyRequests)
+		return
+	}
+
+	// Mints the signed verification cookie.
+	if r.URL.Path == "/_bot/verify" && r.Method == http.MethodPost {
+		http.SetCookie(w, &http.Cookie{
+			Name:     tokenCookie,
+			Value:    signToken(ip, r.UserAgent(), time.Now().Add(tokenTTL).Unix()),
+			Path:     "/",
+			HttpOnly: true,
+			Secure:   forwardedProto(r) == "https",
+			SameSite: http.SameSiteLaxMode,
+			MaxAge:   int(tokenTTL.Seconds()),
+		})
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
+	// Gate every path except the shim itself.
+	if r.URL.Path != "/_xrp/shim.js" {
+		if ck, err := r.Cookie(tokenCookie); err != nil || !validToken(ck.Value, ip, r.UserAgent()) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-store")
 			w.Header().Set("X-Robots-Tag", "noindex, nofollow")
