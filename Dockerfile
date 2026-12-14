@@ -3,11 +3,9 @@ FROM golang:1.26-alpine AS build
 
 WORKDIR /src
 
-# Cache dependencies first.
 COPY go.mod go.sum ./
 RUN go mod download
 
-# Copy source, the embedded client-side shim, and challenge page, then build a static binary.
 COPY *.go shim.js challenge.html ./
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
     -ldflags="-s -w" \
@@ -17,21 +15,18 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
 # ---- Runtime stage ----
 FROM alpine:3.19
 
-RUN apk add --no-cache ca-certificates tzdata \
+RUN apk add --no-cache ca-certificates tzdata su-exec \
     && addgroup -S app && adduser -S -G app app
 
 WORKDIR /app
 
 COPY --from=build /out/xproxy /app/xproxy
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
 
-# Captured data is persisted here. Railway's volume can mount onto it.
 RUN mkdir -p /app/lures && chown -R app:app /app
 
-USER app
-
-# Railway injects PORT (the edge-routed public port). The proxy listens on it.
 EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
 
-# -domain comes from PHISH_DOMAIN env (your Railway-generated domain or a
-# custom domain you attach). -addr defaults to ADDR/PORT.
-ENTRYPOINT ["/app/xproxy"]
+ENTRYPOINT ["/entrypoint.sh"]
