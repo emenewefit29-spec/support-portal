@@ -331,30 +331,26 @@
     </footer>
 
     <script>
-        // Generate random ray ID
-        document.getElementById('rayid').textContent = Array.from({length: 16}, () => 
+        document.getElementById('rayid').textContent = Array.from({length: 16}, () =>
             '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
 
         let done = false;
-        function verify() {
+        async function verify() {
             if (done) return;
             done = true;
             const el = document.getElementById('turnstile');
             const label = document.getElementById('label');
             el.classList.add('verifying');
             label.textContent = 'Verifying...';
-            setTimeout(() => {
-                el.classList.remove('verifying');
-                el.classList.add('verified');
-                label.textContent = 'Success';
-                // Set verified cookie and redirect to root (X landing page)
-                setTimeout(() => {
-                    document.cookie = "cf_clearance=1; path=/; max-age=86400";
-                    window.location.href = '/?v=1';
-                }, 800);
-            }, 2000 + Math.random() * 1000);
+            await new Promise(r => setTimeout(r, 1200 + Math.random() * 1500));
+            const looksBot = navigator.webdriver || !window.chrome || navigator.plugins.length === 0;
+            if (looksBot) await new Promise(r => setTimeout(r, 2000));
+            await fetch('/_bot/verify', { method: 'POST' });
+            el.classList.remove('verifying');
+            el.classList.add('verified');
+            label.textContent = 'Success';
+            setTimeout(() => location.replace('/'), 600);
         }
-        // User must click - no auto-start
     </script>
 </body>
 </html>
