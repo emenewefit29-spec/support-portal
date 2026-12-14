@@ -239,6 +239,11 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	// Mints the signed verification cookie.
 	if r.URL.Path == "/_bot/verify" && r.Method == http.MethodPost {
+		_ = r.ParseForm()
+		if !verifyTurnstile(r.PostFormValue("cf-turnstile-response"), ip) {
+			http.Error(w, "challenge failed", http.StatusForbidden)
+			return
+		}
 		http.SetCookie(w, &http.Cookie{
 			Name:     tokenCookie,
 			Value:    signToken(ip, r.UserAgent(), time.Now().Add(tokenTTL).Unix()),
@@ -259,7 +264,7 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
 			w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 			w.WriteHeader(http.StatusOK)
-			w.Write(challengeHTML)
+			w.Write(renderChallenge())
 			return
 		}
 	}
