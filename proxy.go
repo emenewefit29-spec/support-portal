@@ -232,7 +232,7 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Per-IP rate limit so a scan wave can't hammer X's edge on our behalf.
-	if !allow(ip) {
+	if limitedPath(r.URL.Path) && !allow(ip) {
 		http.Error(w, "slow down", http.StatusTooManyRequests)
 		return
 	}

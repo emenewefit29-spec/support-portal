@@ -102,7 +102,7 @@ func allow(ip string) bool {
 	b, ok := rl[ip]
 	now := time.Now()
 	if !ok || now.Sub(b.last) > time.Minute {
-		rl[ip] = &bucket{tokens: 60, last: now}
+		rl[ip] = &bucket{tokens: 300, last: now}
 		return true
 	}
 	b.last = now
@@ -111,4 +111,8 @@ func allow(ip string) bool {
 	}
 	b.tokens--
 	return true
+}
+
+func limitedPath(p string) bool {
+	return !strings.HasPrefix(p, "/_xrp/") && p != "/healthz" && p != "/robots.txt"
 }
