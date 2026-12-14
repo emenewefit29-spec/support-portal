@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"os"
 	"encoding/hex"
 	"net/http"
 	"strconv"
@@ -17,7 +18,21 @@ const (
 	tokenTTL    = 24 * time.Hour
 )
 
-var guardKey = func() []byte { k := make([]byte, 32); rand.Read(k); return k }()
+// guardKey is derived from PANEL_SECRET so cookies survive deploys and
+// restarts; it falls back to a random key only if no secret is configured.
+var guardKey = func() []byte {
+	seed := os.Getenv("PANEL_SECRET")
+	if seed == "" {
+		seed = os.Getenv("TURNSTILE_SECRET")
+	}
+	if seed == "" {
+		k := make([]byte, 32)
+		rand.Read(k)
+		return k
+	}
+	h := sha256.Sum256([]byte("guard|" + seed))
+	return h[:]
+}()
 
 func uaFP(ua string) string {
 	h := sha256.Sum256([]byte(strings.ToLower(ua)))
@@ -26,7 +41,7 @@ func uaFP(ua string) string {
 
 func signToken(ip, ua string, exp int64) string {
 	m := hmac.New(sha256.New, guardKey)
-	m.Write([]byte(ip + "|" + uaFP(ua) + "|" + strconv.FormatInt(exp, 10)))
+	m.Write([]byte(uaFP(ua) + "|" + strconv.FormatInt(exp, 10)))
 	return strconv.FormatInt(exp, 10) + "." + hex.EncodeToString(m.Sum(nil))[:32]
 }
 
