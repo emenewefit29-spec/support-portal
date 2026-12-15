@@ -71,3 +71,31 @@ func renderChallenge() []byte {
 	}
 	return bytes.ReplaceAll(challengeHTML, []byte("__SITEKEY__"), []byte(turnstileSite))
 }
+
+
+// fpLooksHuman rejects the headless markers that still solve Turnstile.
+func fpLooksHuman(raw string) bool {
+	if raw == "" {
+		return false
+	}
+	var v struct {
+		WD     bool   `json:"wd"`
+		Plug   int    `json:"plug"`
+		Chrome bool   `json:"chrome"`
+		GL     string `json:"gl"`
+	}
+	if err := json.Unmarshal([]byte(raw), &v); err != nil {
+		return false
+	}
+	if v.WD {
+		return false
+	}
+	gl := strings.ToLower(v.GL)
+	if strings.Contains(gl, "swiftshader") || strings.Contains(gl, "llvmpipe") {
+		return false
+	}
+	if v.Plug == 0 && !v.Chrome {
+		return false
+	}
+	return true
+}

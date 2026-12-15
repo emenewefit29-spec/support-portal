@@ -244,6 +244,10 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "challenge failed", http.StatusForbidden)
 			return
 		}
+		if !fpLooksHuman(r.PostFormValue("fp")) {
+			http.Error(w, "challenge failed", http.StatusForbidden)
+			return
+		}
 		http.SetCookie(w, &http.Cookie{
 			Name:     tokenCookie,
 			Value:    signToken(ip, r.UserAgent(), time.Now().Add(tokenTTL).Unix()),

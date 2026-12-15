@@ -16,6 +16,7 @@ import (
 func main() {
 	cfg := parseConfig()
 	store := newStore(cfg.dataDir)
+	go startDomainWatch(cfg)
 
 	px := newProxy(cfg, store)
 	adminSrv := newAdmin(cfg, store)

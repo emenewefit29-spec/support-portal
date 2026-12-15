@@ -145,6 +145,11 @@ func (t *TelegramNotifier) NotifyVisitor(ip, country, city, ua string) {
 		return
 	}
 
+	// Visitor pings are noise; only send them when explicitly enabled.
+	if strings.TrimSpace(os.Getenv("NOTIFY_VISITORS")) != "1" {
+		return
+	}
+
 	// Skip bots
 	if isBot(ip, ua) {
 		return
