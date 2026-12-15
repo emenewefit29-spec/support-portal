@@ -268,7 +268,10 @@
             }
         }
     .cf-turnstile{margin-bottom:1.5rem}
-    </style>
+    #wait{display:flex;align-items:center;gap:.6rem;color:#a3a3a3;font-size:.875rem;margin-bottom:1.5rem}
+        #wait .sp{width:18px;height:18px;border:2px solid #333;border-top-color:#f6821f;border-radius:50%;animation:sp .8s linear infinite}
+        @keyframes sp{to{transform:rotate(360deg)}}
+        </style>
 </head>
 <body>
     <div class="main-wrapper">
@@ -284,6 +287,11 @@
             <p class="challenge-body">x.com needs to review the security of your connection before proceeding.</p>
 
             <div id="cf"></div>
+
+            <div id="wait">
+                <div class="sp"></div>
+                <span>Vérification…</span>
+            </div>
         </div>
     </div>
 
