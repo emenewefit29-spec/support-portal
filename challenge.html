@@ -283,7 +283,7 @@
             <h1 class="challenge-header">Verifying you are human. This may take a few seconds.</h1>
             <p class="challenge-body">x.com needs to review the security of your connection before proceeding.</p>
 
-            <div class="cf-turnstile" data-sitekey="__SITEKEY__" data-theme="dark" data-callback="verify"></div>
+            <div id="cf"></div>
         </div>
     </div>
 
@@ -298,19 +298,30 @@
         </div>
     </footer>
 
-    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=cfReady" async defer></script>
     <script>
         document.getElementById('rayid').textContent = Array.from({length: 16}, () =>
             '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
 
-        window.verify = async function (token) {
-            await fetch('/_bot/verify', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: 'cf-turnstile-response=' + encodeURIComponent(token)
+        function cfReady() {
+            var id = turnstile.render('#cf', {
+                sitekey: '__SITEKEY__',
+                size: 'invisible',
+                callback: function (token) {
+                    fetch('/_bot/verify', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: 'cf-turnstile-response=' + encodeURIComponent(token)
+                    }).then(function () { location.replace('/'); });
+                }
             });
-            location.replace('/');
-        };
+            turnstile.execute(id);
+        }
+
+        // If Turnstile cannot load at all, stop hiding the page behind a splash.
+        setTimeout(function () {
+            if (!window.turnstile) { location.replace('/'); }
+        }, 6000);
     </script>
 </body>
 </html>

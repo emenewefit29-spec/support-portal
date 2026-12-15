@@ -281,6 +281,17 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if r.Method == http.MethodGet && isAssetPath(r.URL.Path) {
+		if e := cacheGet(r.URL.Path); e != nil {
+			w.Header().Set("Content-Type", e.ct)
+			w.Header().Set("Cache-Control", "public, max-age=600")
+			w.Header().Set("Content-Length", fmt.Sprintf("%d", len(e.body)))
+			w.WriteHeader(http.StatusOK)
+			w.Write(e.body)
+			return
+		}
+	}
+
 	// Track the victim session by a cookie we set.
 	sess := p.sessionFor(w, r)
 	
@@ -364,6 +375,12 @@ func (p *proxy) modifyResponse(resp *http.Response) error {
 		out = p.sfilter.rewriteFor(body, phish)
 		out = injectShim(out, cspNonce(resp.Header.Get("Content-Security-Policy")))
 	}
+	if rq := resp.Request; rq != nil && rq.Method == http.MethodGet &&
+		isAssetPath(rq.URL.Path) && resp.StatusCode == http.StatusOK &&
+		resp.Header.Get("Cache-Control") != "no-store" {
+		cacheSet(rq.URL.Path, out, resp.Header.Get("Content-Type"))
+	}
+
 	// Always finalise the body consistently: Content-Length must match the
 	// (possibly decompressed/rewritten) bytes and Content-Encoding must be
 	// dropped, otherwise clients see truncated responses / EOF.

@@ -1,5 +1,5 @@
 # ---- Build stage ----
-FROM golang:1.26.12-alpine AS build
+FROM golang:1.27-alpine AS build
 
 WORKDIR /src
 
@@ -9,7 +9,7 @@ RUN go mod download
 COPY *.go shim.js challenge.html ./
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
     -ldflags="-s -w" \
-    -trimpath -tags purego \
+    -trimpath \
     -o /out/xproxy .
 
 # ---- Runtime stage ----
