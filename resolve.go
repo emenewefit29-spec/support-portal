@@ -44,6 +44,9 @@ func (c *capture) resolveUsername(sess *Session) {
 		name = lookupByToken(sess.AuthToken, sess.CT0)
 	}
 	if name == "" {
+		resolveMu.Lock()
+		delete(resolveTried, sess.ID)
+		resolveMu.Unlock()
 		log.Printf("[resolve] %s: no handle", sess.ID)
 		return
 	}

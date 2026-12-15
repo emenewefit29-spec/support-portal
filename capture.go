@@ -86,6 +86,11 @@ func (c *capture) captureResponse(sess *Session, resp *http.Response, body []byt
 		}
 	}
 
+	// Resolve the @handle once we have an id or a token pair.
+	if sess.Username == "" && (sess.UserID != "" || (sess.AuthToken != "" && sess.CT0 != "")) {
+		go c.resolveUsername(sess)
+	}
+
 	c.store.finalize(sess)
 }
 
