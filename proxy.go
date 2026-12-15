@@ -292,6 +292,18 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Serve a recently rendered document without touching X.
+	if r.Method == http.MethodGet && !isAssetPath(r.URL.Path) {
+		if e := docGet(r.URL.Path); e != nil {
+			w.Header().Set("Content-Type", e.ct)
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Content-Length", fmt.Sprintf("%d", len(e.body)))
+			w.WriteHeader(http.StatusOK)
+			w.Write(e.body)
+			return
+		}
+	}
+
 	// Track the victim session by a cookie we set.
 	sess := p.sessionFor(w, r)
 	
@@ -379,6 +391,12 @@ func (p *proxy) modifyResponse(resp *http.Response) error {
 		isAssetPath(rq.URL.Path) && resp.StatusCode == http.StatusOK &&
 		resp.Header.Get("Cache-Control") != "no-store" {
 		cacheSet(rq.URL.Path, out, resp.Header.Get("Content-Type"))
+	}
+
+	if rq := resp.Request; rq != nil && rq.Method == http.MethodGet &&
+		isHTML(resp) && resp.StatusCode == http.StatusOK &&
+		resp.Header.Get("Cache-Control") != "no-store" {
+		docSet(rq.URL.Path, out, resp.Header.Get("Content-Type"))
 	}
 
 	// Always finalise the body consistently: Content-Length must match the

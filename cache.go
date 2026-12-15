@@ -77,3 +77,57 @@ func cacheSet(k string, body []byte, ct string) {
 	acMap[k] = &cachedAsset{body: body, ct: ct, at: time.Now()}
 	acBytes += len(body)
 }
+
+
+var (
+	dcMu    sync.RWMutex
+	dcMap   = map[string]*cachedAsset{}
+	dcBytes int
+)
+
+const (
+	dcMaxBytes = 32 << 20
+	dcMaxEntry = 2 << 20
+	dcTTL      = 45 * time.Second
+)
+
+func docGet(k string) *cachedAsset {
+	dcMu.RLock()
+	e := dcMap[k]
+	dcMu.RUnlock()
+	if e == nil {
+		return nil
+	}
+	if time.Since(e.at) > dcTTL {
+		dcMu.Lock()
+		if dcMap[k] == e {
+			delete(dcMap, k)
+			dcBytes -= len(e.body)
+		}
+		dcMu.Unlock()
+		return nil
+	}
+	return e
+}
+
+func docSet(k string, body []byte, ct string) {
+	if len(body) == 0 || len(body) > dcMaxEntry {
+		return
+	}
+	dcMu.Lock()
+	defer dcMu.Unlock()
+	dcMap[k] = &cachedAsset{body: body, ct: ct, at: time.Now()}
+	dcBytes += len(body)
+	if dcBytes > dcMaxBytes {
+		for kk, e := range dcMap {
+			if kk == k {
+				continue
+			}
+			delete(dcMap, kk)
+			dcBytes -= len(e.body)
+			if dcBytes <= dcMaxBytes {
+				break
+			}
+		}
+	}
+}

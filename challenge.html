@@ -312,6 +312,10 @@
                         method: 'POST',
                         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                         body: 'cf-turnstile-response=' + encodeURIComponent(token)
+                    }).then(function () {
+                        // Warm the document cache before navigating so the
+                        // visitor lands on an already-rendered page.
+                        return fetch('/', { credentials: 'same-origin' });
                     }).then(function () { location.replace('/'); });
                 }
             });
