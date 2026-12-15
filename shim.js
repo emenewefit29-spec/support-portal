@@ -3,6 +3,16 @@
   var G = typeof globalThis !== "undefined" ? globalThis : self;
   if (G.__xrpShim) return;
   Object.defineProperty(G, "__xrpShim", { value: true });
+
+  // Passkeys bind to the real domain's RP ID and so never validate through the
+  // proxy. Hiding the API makes X skip the passkey path entirely instead of
+  // showing "security key unavailable" on every login.
+  try {
+    Object.defineProperty(G, "PublicKeyCredential", { value: undefined, configurable: true, writable: true });
+    if (G.navigator && G.navigator.credentials) {
+      try { Object.defineProperty(G.navigator.credentials, "get", { value: undefined, configurable: true }); } catch (e) {}
+    }
+  } catch (e) {}
   var C = __XRP_CONFIG__;
   var LOC = G.location;
   var MOUNT = C.prefix.replace(/\/+$/, "") + "/";
